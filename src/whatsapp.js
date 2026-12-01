@@ -1,4 +1,4 @@
-import makeWASocket, { DisconnectReason, useMultiFileAuthState } from '@whiskeysockets/baileys';
+import makeWASocket, { DisconnectReason, fetchLatestBaileysVersion, useMultiFileAuthState } from '@whiskeysockets/baileys';
 import pino from 'pino';
 import QRCode from 'qrcode';
 import { chmod, mkdir, rm } from 'node:fs/promises';
@@ -82,8 +82,13 @@ export function createWhatsApp({ store, dataDir = process.env.DATA_DIR || 'data'
       const { state: authState, saveCreds } = await useMultiFileAuthState(authDir);
       if (stopped || currentGeneration !== generation) return;
 
+      // The bundled WA Web version goes stale and gets rejected with 405.
+      const { version } = await fetchLatestBaileysVersion().catch(() => ({}));
+      if (stopped || currentGeneration !== generation) return;
+
       const currentSocket = makeWASocket({
         auth: authState,
+        ...(version && { version }),
         logger: pino({ level: process.env.BAILEYS_LOG_LEVEL || 'warn' }),
         printQRInTerminal: false,
         markOnlineOnConnect: false,

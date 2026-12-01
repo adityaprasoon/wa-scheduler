@@ -66,7 +66,11 @@ export function createWhatsApp({ store, dataDir = process.env.DATA_DIR || 'data'
   };
 
   async function start() {
-    if (stopped || starting) return;
+    if (stopped) return;
+    if (starting) {
+      scheduleReconnect(1000);
+      return;
+    }
     starting = true;
     const currentGeneration = ++generation;
     state.connectionState = 'connecting';
@@ -85,6 +89,17 @@ export function createWhatsApp({ store, dataDir = process.env.DATA_DIR || 'data'
         markOnlineOnConnect: false,
       });
       socket = currentSocket;
+      const watchdog = setTimeout(() => {
+        if (currentGeneration !== generation || state.connectionState !== 'connecting') return;
+        console.warn('WhatsApp connection stalled; restarting.');
+        generation += 1;
+        socket = undefined;
+        try {
+          currentSocket.end(undefined);
+        } catch {}
+        scheduleReconnect(1000);
+      }, 60000);
+      watchdog.unref?.();
       currentSocket.ev.on('creds.update', saveCreds);
       currentSocket.ev.on('messaging-history.set', ({ contacts, chats }) => {
         updateChats(contacts);
@@ -175,10 +190,17 @@ export function createWhatsApp({ store, dataDir = process.env.DATA_DIR || 'data'
     state.qrDataUrl = null;
     state.connectedUser = null;
     try {
-      await oldSocket?.logout();
+      // logout() can hang forever on a socket that never finished connecting.
+      await Promise.race([
+        oldSocket?.logout(),
+        new Promise((resolve) => setTimeout(resolve, 5000).unref?.()),
+      ]);
     } catch (error) {
       console.warn('WhatsApp logout request failed:', error.message);
     }
+    try {
+      oldSocket?.end(undefined);
+    } catch {}
     await rm(authDir, { recursive: true, force: true });
     reconnectAttempt = 0;
     scheduleReconnect(1500);

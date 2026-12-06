@@ -14,8 +14,8 @@
     "uuid": "11.1.1"
   },
   "dependencies": {
-    "@whiskeysockets/baileys": "7.0.0-rc14",
-    "better-sqlite3": "13.2.0",
+    "@whiskeysockets/baileys": "7.1.0",
+    "better-sqlite3": "12.11.1",
     "express": "4.22.3",
     "node-cron": "3.0.3",
     "pino": "9.6.0",

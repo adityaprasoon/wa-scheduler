@@ -1,10 +1,21 @@
-import makeWASocket, { DisconnectReason, fetchLatestBaileysVersion, useMultiFileAuthState } from '@whiskeysockets/baileys';
+import makeWASocket, { DisconnectReason, fetchLatestWaWebVersion, useMultiFileAuthState } from '@whiskeysockets/baileys';
 import pino from 'pino';
 import QRCode from 'qrcode';
 import { chmod, mkdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 
 const retryDelaysMs = [2000, 5000, 10000, 20000, 30000];
+
+let lastKnownVersion;
+
+async function resolveWaVersion() {
+  try {
+    lastKnownVersion = (await fetchLatestWaWebVersion()).version;
+  } catch (error) {
+    console.warn('Could not read WhatsApp Web version:', error.message);
+  }
+  return lastKnownVersion;
+}
 
 export function normalizeRecipient(value) {
   const recipient = String(value || '').trim();
@@ -83,7 +94,7 @@ export function createWhatsApp({ store, dataDir = process.env.DATA_DIR || 'data'
       if (stopped || currentGeneration !== generation) return;
 
       // The bundled WA Web version goes stale and gets rejected with 405.
-      const { version } = await fetchLatestBaileysVersion().catch(() => ({}));
+      const version = await resolveWaVersion();
       if (stopped || currentGeneration !== generation) return;
 
       const currentSocket = makeWASocket({

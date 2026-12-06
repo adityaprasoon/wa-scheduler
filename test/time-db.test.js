@@ -64,4 +64,14 @@ describe('SQLite run ledger', () => {
     assert.equal(store.getExecution(runId).status, 'unknown');
     assert.equal(store.getSchedule(schedule.id).status, 'failed');
   });
+
+  it('keeps the announcement label when a later sync has the plain group name', () => {
+    store = createDatabase(':memory:');
+    const jid = '120363407032918579@g.us';
+    store.upsertChats([{ jid, name: 'AI ML (Announcements)', type: 'group' }]);
+    store.upsertChats([{ jid, name: 'AI ML', type: 'group' }]);
+    assert.equal(store.getChat(jid).name, 'AI ML (Announcements)');
+    store.upsertChats([{ jid, name: 'Renamed', type: 'group' }]);
+    assert.equal(store.getChat(jid).name, 'Renamed');
+  });
 });

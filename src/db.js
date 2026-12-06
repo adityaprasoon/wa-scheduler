@@ -64,7 +64,12 @@ export function createDatabase(filePath = process.env.DB_PATH || resolve('data/s
       INSERT INTO chats (jid, name, type, updated_at_ms)
       VALUES (@jid, @name, @type, @updated_at_ms)
       ON CONFLICT(jid) DO UPDATE SET
-        name = CASE WHEN excluded.name <> '' THEN excluded.name ELSE chats.name END,
+        name = CASE
+          WHEN excluded.name = '' THEN chats.name
+          -- History/chat events carry no community flags; don't strip a label set by group sync.
+          WHEN chats.name IN (excluded.name || ' (Announcements)', excluded.name || ' (Community)') THEN chats.name
+          ELSE excluded.name
+        END,
         type = excluded.type,
         updated_at_ms = excluded.updated_at_ms
     `),
